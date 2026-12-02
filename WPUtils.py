@@ -263,19 +263,20 @@ for _id, (_type, _name) in MINIGAME_DATA.items():
 NTSCU_TO_PAL = {ntsc: pal for pal, ntsc in PAL_TO_NTSCU.items()}
 
 BGI_SPACE_LOCATION_TO_ITEM = {
-    "Land on a +4 space": "+4 Space",
-    "Land on a +5 space": "+5 Space",
-    "Land on a +6 space": "+6 Space",
-    "Land on a -4 space": "-4 Space",
-    "Land on a UFO space": "UFO Space",
-    "Land on a Dinosaur space": "Dinosaur Space",
-    "Land on a Tornado space": "Tornado Space",
-    "Land on a Volcano space": "Volcano Space",
-    "Land on a Blue Statue space": "Blue Statue Space",
-    "Land on a Red Statue space": "Red Statue Space",
-    "Land on a 1 vs 3 Minigame space": "1 vs 3 Space",
-    "Land on a 1 vs 1 Minigame space": "1 vs 1 Space",
-    "Land on a Skull & Crossbones space": "Skull & Crossbones Space",
+    "Blank Space": "Land on a Blank space",
+    "+4 Space": "Land on a +4 space",
+    "+5 Space": "Land on a +5 space",
+    "+6 Space": "Land on a +6 space",
+    "-4 Space": "Land on a -4 space",
+    "UFO Space": "Land on a UFO space",
+    "Dinosaur Space": "Land on a Dinosaur space",
+    "Tornado Space": "Land on a Tornado space",
+    "Volcano Space": "Land on a Volcano space",
+    "Blue Statue Space": "Land on a Blue Statue space",
+    "Red Statue Space": "Land on a Red Statue space",
+    "1 vs 3 Space": "Land on a 1 vs 3 Minigame space",
+    "1 vs 1 Space": "Land on a 1 vs 1 Minigame space",
+    "Skull & Crossbones Space": "Land on a Skull & Crossbones space",
 }
 
 BGI_MEMID_TO_SPACE_TYPES = {

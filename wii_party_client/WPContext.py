@@ -18,6 +18,7 @@ from .memory_addresses import *
 from .common_address_library import AddressLib
 from ..items import item_table, filler,traps
 from ..locations import LOCATION_NAME_TO_ID, location_table
+from ..WPUtils import BGI_MEMID_TO_SPACE_TYPES, BGI_SPACE_LOCATION_TO_ITEM
 
 tracker_loaded = False
 try:
@@ -733,6 +734,53 @@ class WPContext(SuperContext):
         await self.send_msgs([{"cmd": "LocationChecks", "locations": [location_id]}])
         self.locations_checked.add(location_id)
         self.debug_log(f"Checked location: name={location_name}, id={location_id}")
+
+    async def handle_bgi_space_checks(self):
+        """Handles sending checks for unique spaces in Board Game Island, just for player 1 for now, could be improved to check for all players (included players set in yaml)"""
+
+        if not p1_startedMoving:
+            p1_startedMoving = self.game_interface.dolphin_client.read(BGIAddresses.get_player_steps_left_in_turn(1)) > 0
+
+        if p1_startedMoving:
+            p1_stoppedMoving = self.game_interface.dolphin_client.read(BGIAddresses.get_player_steps_left_in_turn(1)) == 0
+            if p1_stoppedMoving:
+                p1_startedMoving = False
+                space_id = self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_id(1))
+
+                if space_id == 0x01: # plus spaces -> has tag check
+                    match self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_tag(1, 3)):
+                        case 0x4:
+                            await self.check_location("Land on a +4 space")
+                        case 0x5:
+                            await self.check_location("Land on a +5 space")
+                        case 0x6:
+                            await self.check_location("Land on a +6 space")
+
+                elif space_id == 0x02: # minus spaces -> has tag check
+                    match self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_tag(1, 3)):
+                        case 0x4:
+                            await self.check_location("Land on a -4 space")
+
+                elif space_id == 0x03: # minigame spaces -> has tag check
+                    match self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_tag(1, 3)):
+                        case 0xB:
+                            await self.check_location("Land on a 1 vs 1 Minigame space")
+                        case 0xD:
+                            await self.check_location("Land on a 1 vs 3 Minigame space")
+
+                elif space_id == 0x04: # event spaces -> has attribute check
+                    match self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_attr(1, 1)):
+                        case 0x2:
+                            await self.check_location("Land on a Blue Statue space")
+                        case 0x4:
+                            await self.check_location("Land on a Red Statue space")
+                        case 0x40:
+                            await self.check_location("Land on a Volcano space")
+                else:
+                    for space_id_value, space_name in BGI_MEMID_TO_SPACE_TYPES.items():
+                        if space_id == space_id_value:
+                            await self.check_location(BGI_SPACE_LOCATION_TO_ITEM[space_name])
+                            break
 
     async def handle_minigame_checks(self):
         """Handles sending minigame checks"""
