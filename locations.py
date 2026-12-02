@@ -151,7 +151,7 @@ bgi_locations = {
     "Get past the Spike Ball":       LocData(base_id + 104, None, WPGroup.BOARD_GAME_ISLAND),
 }
 
-bgi_space_locations = {{
+bgi_space_locations = {
     "Land on a Blank space":                LocData(base_id + 120, None, WPGroup.BOARD_GAME_ISLAND),
     "Land on a +4 space":                   LocData(base_id + 121, None, WPGroup.BOARD_GAME_ISLAND),
     "Land on a +5 space":                   LocData(base_id + 122, None, WPGroup.BOARD_GAME_ISLAND),
@@ -167,7 +167,7 @@ bgi_space_locations = {{
     "Land on a 1v1 Minigame space":         LocData(base_id + 132, None, WPGroup.BOARD_GAME_ISLAND),
     "Land on a Skull & Crossbones space":   LocData(base_id + 133, None, WPGroup.BOARD_GAME_ISLAND),
     "Escape the Volcano":                   LocData(base_id + 134, None, WPGroup.BOARD_GAME_ISLAND)
-}}
+}
 
 globe_trot_locations = {
     "Win Globe Trot":                LocData(base_id + 200, None, WPGroup.GLOBE_TROT),
