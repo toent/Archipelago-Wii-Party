@@ -278,6 +278,33 @@ BGI_SPACE_LOCATION_TO_ITEM = {
     "Land on a Skull & Crossbones space": "Skull & Crossbones Space",
 }
 
+BGI_MEMID_TO_SPACE_TYPES = {
+    0x00: "Blank Space",
+    0x01: "Plus Space",
+    0x02: "Minus Space",
+    0x03: "Minigame Space",
+    0x04: "Event Space",
+    0x05: "Dinosaur Space",
+    0x06: "Tornado Space",
+    0x07: "Skull & Crossbones Space",
+    0x08: "UFO Space",
+}
+
+BGI_TAGID_TO_MINIGAME_SPACE_TYPES = {
+    0xB: "1 vs 1 Space", # Tag slot 3
+    0xD: "1 vs 3 Space", # Tag slot 3
+}
+
+BGI_ATTRID_TO_EVENT_SPACE_TYPES = {
+    0x2: "Blue Statue Space", # Attribute slot 1
+    0x8: "Red Statue Space", # Attribute slot 1
+    0x40: "Volcano Space", # Attribute slot 1
+    0x20000: "Inside Volcano", # Attribute slot 1 - Applied to all spaces inside the volcano, including the entry and exit spaces.
+    0x40000: "Volcano Entry", # Attribute slot 2 - Tileless space that is the entry to the volcano.
+    0x80000: "Volcano Exit", # Attribute slot 2 - Tileless space that is the exit of the volcano.
+    0x100000: "Volcano Escape", # Attribute slot 2 - Mid way escape tile.
+}
+
 
 def minigame_name_to_id(name: str) -> int | None:
     """Minigame ID for a PAL or NTSC-U minigame name. None if the name isn't a minigame we manage."""
