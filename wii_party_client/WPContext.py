@@ -836,6 +836,7 @@ class WPContext(SuperContext):
         await self.handle_bgi_obstacle_checks()
 
     async def handle_in_bgi(self):
+        await self.handle_bgi_space_checks()
         pass
 
     async def handle_in_globe_trot(self):
