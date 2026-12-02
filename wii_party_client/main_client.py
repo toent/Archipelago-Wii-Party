@@ -23,8 +23,8 @@ def launch_wii_party_client(*args):
             ctx.run_gui()
         ctx.run_cli()
 
-        if ctx.auto_open and not ctx.is_dolphin_open():
-            ctx.run_wii_party()
+        # if ctx.auto_open and not ctx.is_dolphin_open():
+        #     ctx.run_wii_party()
 
         ctx.dolphin_sync_task = asyncio.create_task(ctx.dolphin_sync_task(), name="Dolphin Sync")
 

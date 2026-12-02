@@ -4,7 +4,7 @@ import Utils
 import dolphin_memory_engine as dme
 import asyncio
 import psutil
-from .memory_addresses import AddrInfo
+from .memory_addresses import AddrInfo, AddrType
 
 WP_GAME_VERSION = None
 
@@ -41,7 +41,7 @@ class DolphinClient:
         self.attempt = 1
         self.told_region = False
         self.told_fork_warning = False
-        self.resolved_addrs = {}
+        self._last_region_msg = None
 
 
     @staticmethod
@@ -111,6 +111,12 @@ class DolphinClient:
             self.attempt += 1
             await asyncio.sleep(5)
 
+    def _log_region(self, message: str):
+        """Logs a region message only when it differs from the last one, as check_region can run every loop"""
+        if message != self._last_region_msg:
+            self.logger.info(message)
+            self._last_region_msg = message
+
     def check_region(self):
         global WP_GAME_VERSION
 
@@ -118,7 +124,7 @@ class DolphinClient:
             byte = self.dme.read_bytes(0x80000000, 6)
             decoded = byte.decode("utf-8", errors="ignore")
         except RuntimeError:
-            self.logger.info("Waiting for memory to initialise...")
+            self._log_region("Waiting for memory to initialise...")
             return False
 
         if decoded == "SUPP01":
@@ -128,7 +134,7 @@ class DolphinClient:
         else:
             WP_GAME_VERSION = None
             self.told_region = False
-            self.logger.info(f"Unsupported or unreadable game ID: {decoded!r}")
+            self._log_region(f"Unsupported or unreadable game ID: {decoded!r}")
             return False
 
         if WP_GAME_VERSION != detected_version:
@@ -160,14 +166,16 @@ class DolphinClient:
         WP_GAME_VERSION = None
         self.told_region = False
         self.told_fork_warning = False
+        self._last_region_msg = None
 
-    def _resolve_addr(self, address: AddrInfo) -> int:
-        """Resolves chained AddrInfos and pointers in an address"""
+    def _resolve_addr(self, address: AddrInfo | int) -> int:
+        """Resolves an AddrInfo, including chained AddrInfos and their pointers, to a real address.
+        A plain int is returned as is. Not cached, as pointers move between scenes"""
 
         self._assert_hooked()
 
-        if address.addr in self.resolved_addrs:
-            return self.resolved_addrs[address.addr]
+        if isinstance(address, int):
+            return address
 
         chain: list[AddrInfo] = []
         curr: AddrInfo | int = address
@@ -179,37 +187,72 @@ class DolphinClient:
         if not isinstance(curr, int):
             raise TypeError(f"Expected int or AddrInfo for addr, got {type(curr).__name__}")
 
-        addr = curr
-        # Walk from innermost/base AddrInfo outward to outermost
+        # The innermost AddrInfo is the base, so its pointers come first
+        offsets: list[int] = []
         for node in reversed(chain):
             if node.pointers:
-                addr = self.dme.follow_pointers(addr, node.pointers)
+                offsets.extend(node.pointers)
 
-        self.resolved_addrs[address.addr] = addr
-        return addr
+        if offsets:
+            return self.dme.follow_pointers(curr, offsets)
+
+        return curr
+
+    # Every read/write below takes either a plain int address or an AddrInfo
+
+    def read_byte(self, address: AddrInfo | int) -> int:
+        return self.dme.read_byte(self._resolve_addr(address))
+
+    def read_bytes(self, address: AddrInfo | int, size: int) -> bytes:
+        return self.dme.read_bytes(self._resolve_addr(address), size)
+
+    def read_word(self, address: AddrInfo | int) -> int:
+        return self.dme.read_word(self._resolve_addr(address))
+
+    def read_float(self, address: AddrInfo | int) -> float:
+        return self.dme.read_float(self._resolve_addr(address))
+
+    def read_string(self, address: AddrInfo | int, length: int = 32) -> str:
+        data = self.dme.read_bytes(self._resolve_addr(address), length)
+        return data.decode("utf-8", errors="ignore").split("\x00", 1)[0]
+
+    def write_byte(self, address: AddrInfo | int, value: int):
+        self.dme.write_byte(self._resolve_addr(address), int(value))
+
+    def write_bytes(self, address: AddrInfo | int, value: bytes):
+        self.dme.write_bytes(self._resolve_addr(address), value)
+
+    def write_word(self, address: AddrInfo | int, value: int):
+        self.dme.write_word(self._resolve_addr(address), int(value))
+
+    def write_float(self, address: AddrInfo | int, value: float):
+        self.dme.write_float(self._resolve_addr(address), float(value))
+
+    def follow_pointers(self, address: int, offsets: list[int]) -> int:
+        self._assert_hooked()
+        return self.dme.follow_pointers(address, offsets)
 
     def read(self, address: AddrInfo) -> Any:
-        self._assert_hooked()
-
-        addr = self._resolve_addr(address)
+        """Reads an AddrInfo using the type it was declared with"""
 
         match address.type:
-            case 1: return self.dme.read_byte(addr)
-            case 2: return self.dme.read_bytes(addr, 2)
-            case 3: return self.dme.read_word(addr)
-            case 4: return self.dme.read_float(addr)
-            case 5: return self.dme.read_bytes(address, 5).decode("utf-8", errors="ignore").rstrip('\x00')
+            case AddrType.BYTE: return self.read_byte(address)
+            case AddrType.HALFWORD: return int.from_bytes(self.read_bytes(address, 2), byteorder="big")
+            case AddrType.WORD: return self.read_word(address)
+            case AddrType.FLOAT: return self.read_float(address)
+            case AddrType.STRING:
+                if address.length <= 0:
+                    raise ValueError("AddrInfo with type STRING needs a length")
+                return self.read_string(address, address.length)
             case _: raise ValueError(f"AddrInfo.type={address.type} doesn't exist inside the class!")
 
     def write(self, address: AddrInfo, value: Any):
-        self._assert_hooked()
-
-        addr = self._resolve_addr(address)
+        """Writes to an AddrInfo using the type it was declared with"""
 
         match address.type:
-            case 1: self.dme.write_byte(addr, int(value))
-            case 2: self.dme.write_bytes(addr, int(value))
-            case 3: self.dme.write_word(addr, int(value))
-            case 4: self.dme.write_float(addr, float(value))
-            case 5: self.dme.write_bytes(addr, value.encode("utf-8"))
+            case AddrType.BYTE: self.write_byte(address, value)
+            case AddrType.HALFWORD: self.write_bytes(address, int(value).to_bytes(2, byteorder="big"))
+            case AddrType.WORD: self.write_word(address, value)
+            case AddrType.FLOAT: self.write_float(address, value)
+            case AddrType.STRING: self.write_bytes(address, value.encode("utf-8"))
             case _: raise ValueError(f"AddrInfo.type={address.type} doesn't exist inside the class!")

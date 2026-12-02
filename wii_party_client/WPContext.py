@@ -15,7 +15,6 @@ from . import dolphin_connection as dc
 from .WPInterface import WPInterface, ConnectionState
 from .. import WPUtils
 from .memory_addresses import *
-from .common_address_library import AddressLib
 from ..items import item_table, filler,traps
 from ..locations import LOCATION_NAME_TO_ID, location_table
 from ..WPUtils import BGI_MEMID_TO_SPACE_TYPES, BGI_SPACE_LOCATION_TO_ITEM
@@ -33,7 +32,7 @@ YAML_GAME_VERSION = None
 
 
 ITEM_ID_TO_NAME = {data.code: name for name, data in item_table.items()}
-LOCATION_ID_TO_NAME = {data.code: name for name, data in location_table.items()}
+LOCATION_ID_TO_NAME = {data.id: name for name, data in location_table.items()}
 
 CLIENT_VERSION = "0.0.1"
 COMPATIBLE_VERSIONS = []
@@ -97,7 +96,7 @@ class WPCommandProcessor(SuperCommandProcessor):
         except ValueError:
             logger.info(f"Error: '{amount}' is not a valid number! Please enter an integer.")
 
-    def _cmd_read_address(self, address: str, addr_type: str, pointers: str | None):
+    def _cmd_read_address(self, address: str, addr_type: str, *pointers: str):
         """Read the value of any address - Used for diagnostic purposes.
         :param address: Should look like 0x80000000 (8 digits after 0x),
         :param addr_type: Any from Byte, Halfword, Word, Float or String.
@@ -162,17 +161,17 @@ class WPContext(SuperContext):
     slot_data: dict[str, Any] = {}
     last_error_message: Optional[str] = None
     settings = get_settings()["wii_party_settings"]
-    auto_open: bool = settings["auto_open"]
-    dolphin_path: str = settings["dolphin_path"]
-    path_to_json: str = settings["wp_json_path"]
+    # auto_open: bool = settings["auto_open"]
+    # dolphin_path: str = settings["dolphin_exe_path"]
+    # path_to_json: str = settings["wp_json_path"]
 
     def __init__(self, server_address: str, password: str):
         super().__init__(server_address, password)
         self.game_interface = WPInterface(logger)
-        self.addresslib = AddressLib()
         self.items_received = []
         self.items_handled = set()
         self.start_process = True
+        self.p1_started_moving = False
 
         # Lists for items
         self.unlocked_party_games = set()
@@ -363,8 +362,9 @@ class WPContext(SuperContext):
                     self.send_msgs([{"cmd": "LocationChecks", "locations": sorted(self.locations_checked)}])
                 )
 
-            if YAML_GAME_VERSION != dc.WP_GAME_VERSION:
-                logger.info(f"Your YAML defined game version ({YAML_GAME_VERSION}) doesn't match your current version ({dc.WP_GAME_VERSION})!\n"
+            yaml_region = {1: "PAL", 2: "NTSC-U"}.get(YAML_GAME_VERSION)
+            if dc.WP_GAME_VERSION is not None and yaml_region != dc.WP_GAME_VERSION:
+                logger.info(f"Your YAML defined game version ({yaml_region}) doesn't match your current version ({dc.WP_GAME_VERSION})!\n"
                             f"Item & Location names won't appear the same!")
 
             generation_version = self.slot_data.get("version", "0.0.1")
@@ -591,6 +591,10 @@ class WPContext(SuperContext):
 
     async def handle_button_unlocks(self):
         """Handles the button unlocks for the main menu and some subscreens"""
+
+        if not self.game_interface.dolphin_client.is_hooked():
+            return
+
         unlock_value = 131065 # This subtracts the Minigames and Rankings button from the original value 131071
 
         button_items = [*self.unlocked_party_games] # Use * to unpack lists into 1 master list
@@ -637,6 +641,8 @@ class WPContext(SuperContext):
                     await self.game_interface.dolphin_client.attempt_to_hook()
 
                 if self.game_interface.dolphin_client.is_hooked():
+                    if dc.WP_GAME_VERSION is None:
+                        self.game_interface.dolphin_client.check_region()
                     self.update_connection_status()
 
                 if not self.server or not self.server.socket or self.server.socket.closed:
@@ -685,10 +691,11 @@ class WPContext(SuperContext):
 
                     await self.handle_received_items()
 
+                    # Disabled: 0x8042fd444 has 9 hex digits so it isn't a Wii address, confirm the real one
                     # Needs to be happening all the time
                     # Saulf Patches??? I forgot what this was for
-                    self.game_interface.dolphin_client.write_bytes(0x8042fd444, 0x800013B0)
-                    self.game_interface.dolphin_client.write_bytes(0x8042fd440, 0x800014B0)
+                    # self.game_interface.dolphin_client.write_word(0x8042fd444, 0x800013B0)
+                    # self.game_interface.dolphin_client.write_word(0x8042fd440, 0x800014B0)
 
                 await asyncio.sleep(0.1)
 
@@ -711,8 +718,11 @@ class WPContext(SuperContext):
         # Need to figure out some way of getting the riivolution to the user, might just store it in the user's
         # dolphin appdata folder idk
 
-        subprocess.run([f"{self.dolphin_path} --exec={self.path_to_json} -b --config=Dolphin.Core.EnableCheats=False "
-                        f"--config=Achievements.Achievements.Enabled=False"])
+        # Disabled for now, start Dolphin manually
+        pass
+
+        # subprocess.run([f"{self.dolphin_path} --exec={self.path_to_json} -b --config=Dolphin.Core.EnableCheats=False "
+        #                 f"--config=Achievements.Achievements.Enabled=False"])
 
 
     # === Location Handling ===
@@ -727,6 +737,10 @@ class WPContext(SuperContext):
             self.debug_log(f"No AP location found: {location_name}")
             return
 
+        if location_id not in self.server_locations:
+            self.debug_log(f"Location not in this seed: {location_name}")
+            return
+
         if location_id in self.locations_checked:
             self.debug_log(f"Location: {location_name} in locations checked!")
             return
@@ -738,49 +752,59 @@ class WPContext(SuperContext):
     async def handle_bgi_space_checks(self):
         """Handles sending checks for unique spaces in Board Game Island, just for player 1 for now, could be improved to check for all players (included players set in yaml)"""
 
-        if not p1_startedMoving:
-            p1_startedMoving = self.game_interface.dolphin_client.read(BGIAddresses.get_player_steps_left_in_turn(1)) > 0
+        client = self.game_interface.dolphin_client
 
-        if p1_startedMoving:
-            p1_stoppedMoving = self.game_interface.dolphin_client.read(BGIAddresses.get_player_steps_left_in_turn(1)) == 0
-            if p1_stoppedMoving:
-                p1_startedMoving = False
-                space_id = self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_id(1))
+        try:
+            steps_left = client.read(BGIAddresses.get_player_steps_left_in_turn(1))
 
-                if space_id == 0x01: # plus spaces -> has tag check
-                    match self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_tag(1, 3)):
-                        case 0x4:
-                            await self.check_location("Land on a +4 space")
-                        case 0x5:
-                            await self.check_location("Land on a +5 space")
-                        case 0x6:
-                            await self.check_location("Land on a +6 space")
+            if not self.p1_started_moving:
+                self.p1_started_moving = steps_left > 0
+                return
 
-                elif space_id == 0x02: # minus spaces -> has tag check
-                    match self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_tag(1, 3)):
-                        case 0x4:
-                            await self.check_location("Land on a -4 space")
+            if steps_left != 0:
+                return
 
-                elif space_id == 0x03: # minigame spaces -> has tag check
-                    match self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_tag(1, 3)):
-                        case 0xB:
-                            await self.check_location("Land on a 1 vs 1 Minigame space")
-                        case 0xD:
-                            await self.check_location("Land on a 1 vs 3 Minigame space")
+            # The player has stopped moving, so work out which space they landed on
+            self.p1_started_moving = False
+            space_id = client.read(BGIAddresses.get_player_space_type(1))
 
-                elif space_id == 0x04: # event spaces -> has attribute check
-                    match self.game_interface.dolphin_client.read(BGIAddresses.get_player_space_attr(1, 1)):
-                        case 0x2:
-                            await self.check_location("Land on a Blue Statue space")
-                        case 0x4:
-                            await self.check_location("Land on a Red Statue space")
-                        case 0x40:
-                            await self.check_location("Land on a Volcano space")
-                else:
-                    for space_id_value, space_name in BGI_MEMID_TO_SPACE_TYPES.items():
-                        if space_id == space_id_value:
-                            await self.check_location(BGI_SPACE_LOCATION_TO_ITEM[space_name])
-                            break
+            if space_id == 0x01: # plus spaces -> has tag check
+                match client.read(BGIAddresses.get_player_space_tag(1, 3)):
+                    case 0x4:
+                        await self.check_location("Land on a +4 space")
+                    case 0x5:
+                        await self.check_location("Land on a +5 space")
+                    case 0x6:
+                        await self.check_location("Land on a +6 space")
+
+            elif space_id == 0x02: # minus spaces -> has tag check
+                match client.read(BGIAddresses.get_player_space_tag(1, 3)):
+                    case 0x4:
+                        await self.check_location("Land on a -4 space")
+
+            elif space_id == 0x03: # minigame spaces -> has tag check
+                match client.read(BGIAddresses.get_player_space_tag(1, 3)):
+                    case 0xB:
+                        await self.check_location("Land on a 1 vs 1 Minigame space")
+                    case 0xD:
+                        await self.check_location("Land on a 1 vs 3 Minigame space")
+
+            elif space_id == 0x04: # event spaces -> has attribute check
+                match client.read(BGIAddresses.get_player_space_attr(1, 1)):
+                    case 0x2:
+                        await self.check_location("Land on a Blue Statue space")
+                    case 0x4:
+                        await self.check_location("Land on a Red Statue space")
+                    case 0x40:
+                        await self.check_location("Land on a Volcano space")
+            else:
+                for space_id_value, space_name in BGI_MEMID_TO_SPACE_TYPES.items():
+                    if space_id == space_id_value:
+                        await self.check_location(BGI_SPACE_LOCATION_TO_ITEM[space_name])
+                        break
+
+        except RuntimeError as e:
+            self.debug_log(f"Couldn't read the current space: {e}")
 
     async def handle_minigame_checks(self):
         """Handles sending minigame checks"""
@@ -788,9 +812,9 @@ class WPContext(SuperContext):
         if not self.game_interface.mini_player_won():
             return
 
-        type, name = self.game_interface.get_current_minigame()
+        _, name = self.game_interface.get_current_minigame()
 
-        if type not in self.unlocked_party_games:
+        if name not in self.unlocked_minigames:
             return
 
         await self.check_location(f"Win {name}")
@@ -803,7 +827,7 @@ class WPContext(SuperContext):
 
         mode = self.game_interface.get_active_mode()
 
-        if mode not in self.unlocked_minigames:
+        if mode not in self.unlocked_party_games:
             return
 
         await self.check_location(f"Win {mode}")
@@ -813,7 +837,10 @@ class WPContext(SuperContext):
 
         Currently, checks how far away the player is from the goal, determines if they are physically past the obstacle"""
 
-        p1_spots_left = self.game_interface.dolphin_client.read(BGIAddresses.p1_to_goal)
+        try:
+            p1_spots_left = self.game_interface.dolphin_client.read(BGIAddresses.p1_to_goal)
+        except RuntimeError:
+            return
 
         if p1_spots_left > 73 or p1_spots_left < 0:
             return

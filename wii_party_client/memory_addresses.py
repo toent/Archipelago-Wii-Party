@@ -21,6 +21,7 @@ class AddrInfo:
     addr: int | AddrInfo
     type: AddrType
     pointers: list[int] | None = None
+    length: int = 0  # Only used by AddrType.STRING, the amount of bytes to read
 
 
 class Pointers:
@@ -42,17 +43,20 @@ class Pointers:
         p3_to_goal = [0x1FC]  # GD
         p4_to_goal = [0x200]  # GD
 
-        def get_player_start_space_part(self, player_num: int) -> list[int]: #GD
+        @staticmethod
+        def get_player_start_space_part(player_num: int) -> list[int]: #GD
             """fetches the pointer to the tile object of the player in memory"""
             return [0x1C0, 0x00 + (player_num - 1) * 4, 0x2E8]
 
-        def get_player_space_tag(self, player_num: int, tag_num: int) -> list[int]: #GD
+        @staticmethod
+        def get_player_space_tag(player_num: int, tag_num: int) -> list[int]: #GD
             """fetches the pointer to the tag of the player's current tile in memory"""
-            return self.get_player_start_space_part(player_num) + [0x00, 0x00 + (tag_num - 1) * 0x04, 0x18]
+            return Pointers.BGI.get_player_start_space_part(player_num) + [0x00, 0x00 + (tag_num - 1) * 0x04, 0x18]
 
-        def get_player_space_attr(self, player_num: int, attr_num: int) -> list[int]: #GD
+        @staticmethod
+        def get_player_space_attr(player_num: int, attr_num: int) -> list[int]: #GD
             """fetches the pointer to the attribute of the player's current tile in memory"""
-            return self.get_player_start_space_part(player_num) + [0xB8, 0x00 + (attr_num - 1) * 0x04]
+            return Pointers.BGI.get_player_start_space_part(player_num) + [0xB8, 0x00 + (attr_num - 1) * 0x04]
 
 
 
@@ -105,28 +109,32 @@ class BGIAddresses:
     p3_to_goal = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.p3_to_goal)
     p4_to_goal = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.p4_to_goal)
 
-    def get_player_steps_left_in_turn(self, player_num: int) -> AddrInfo:
+    @staticmethod
+    def get_player_steps_left_in_turn(player_num: int) -> AddrInfo:
         """fetches the address of the steps left in turn for a player"""
-        return AddrInfo(self.generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(player_num) + [0x300])
+        return AddrInfo(BGIAddresses.generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(player_num) + [0x300])
 
-    def get_player_space_type(self, player_num: int) -> AddrInfo:
+    @staticmethod
+    def get_player_space_type(player_num: int) -> AddrInfo:
         """fetches the address of the space type for a player"""
-        return AddrInfo(self.generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(player_num) + [0x40])
+        return AddrInfo(BGIAddresses.generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(player_num) + [0x40])
 
-    def get_player_space_tag_count(self, player_num: int) -> AddrInfo:
+    @staticmethod
+    def get_player_space_tag_count(player_num: int) -> AddrInfo:
         """fetches the address of the space tag count for a player"""
-        return AddrInfo(self.generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(player_num) + [0xB4])
+        return AddrInfo(BGIAddresses.generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(player_num) + [0xB4])
     
-    def get_player_space_tag(self, player_num: int, tag_num: int) -> AddrInfo:
+    @staticmethod
+    def get_player_space_tag(player_num: int, tag_num: int) -> AddrInfo:
         """fetches the address of the space tag for a player"""
-        return AddrInfo(self.generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag(player_num, tag_num))
+        return AddrInfo(BGIAddresses.generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag(player_num, tag_num))
 
-    def get_player_space_attr_count(self, player_num: int) -> AddrInfo:
+    @staticmethod
+    def get_player_space_attr_count(player_num: int) -> AddrInfo:
         """fetches the address of the space attribute count for a player"""
-        return AddrInfo(self.generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(player_num) + [0xBC])
+        return AddrInfo(BGIAddresses.generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(player_num) + [0xBC])
 
-    def get_player_space_attr(self, player_num: int, attr_num: int) -> AddrInfo:
+    @staticmethod
+    def get_player_space_attr(player_num: int, attr_num: int) -> AddrInfo:
         """fetches the address of the space attribute for a player"""
-        return AddrInfo(self.generic_data, AddrType.WORD, Pointers.BGI.get_player_space_attr(player_num, attr_num))
-
-    
+        return AddrInfo(BGIAddresses.generic_data, AddrType.WORD, Pointers.BGI.get_player_space_attr(player_num, attr_num))

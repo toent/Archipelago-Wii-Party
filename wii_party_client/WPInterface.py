@@ -91,12 +91,12 @@ class WPInterface:
             0x17: "Challenge",
         }
 
-        return mode_to_string[mode]
+        return mode_to_string.get(mode, "Unknown")
 
     def mini_player_won(self) -> bool | None:
         """Evaluates if the player has won a minigame, returns None if the results haven't been decided"""
 
-        in_results = self.dolphin_client.read_bytes(GameAddresses.mini_in_results, 2)
+        in_results = int.from_bytes(self.dolphin_client.read_bytes(GameAddresses.mini_in_results, 2), byteorder="big")
         current_rel = self.dolphin_client.read_byte(GameAddresses.current_rel)
         placement = self.dolphin_client.read_byte(PlayerAddresses.minigame_placement)
 
@@ -114,7 +114,7 @@ class WPInterface:
     def pg_player_won(self) -> bool | None:
         """Evaluates if the player has won a party game, returns None if the results haven't been decided"""
 
-        in_results = self.dolphin_client.read_bytes(GameAddresses.pg_in_results, 2)
+        in_results = int.from_bytes(self.dolphin_client.read_bytes(GameAddresses.pg_in_results, 2), byteorder="big")
 
         # NEED TO FIND PG PLACEMENT
         placement = self.dolphin_client.read_byte(PlayerAddresses.minigame_placement)
@@ -128,10 +128,10 @@ class WPInterface:
     def get_current_minigame(self) -> tuple[str, str]:
         """Returns the Minigame Type, Minigame Name"""
 
-        type, name = MINIGAME_DATA[self.dolphin_client.read_word(GameAddresses.minigame_id)]
+        type, name = MINIGAME_DATA.get(self.dolphin_client.read_word(GameAddresses.minigame_id), ("Unknown", "Unknown"))
 
         if WPctx.YAML_GAME_VERSION == 2: # 2 = NTSC-U
-            name = PAL_TO_NTSCU[name]
+            name = PAL_TO_NTSCU.get(name, name)
 
         return type, name
 
