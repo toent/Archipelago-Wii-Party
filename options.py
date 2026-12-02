@@ -29,6 +29,11 @@ class RandomiseBGISpots(Toggle):
     display_name = "Randomise BGI spots"
     default = False
 
+class IncludeBGISpaceLocations(Toggle):
+    """Add checks for landing on unique spaces on Board Game Island"""
+    display_name = "Include BGI Space Locations"
+    default = False
+
 class FourPlayerMinigames(Toggle):
     """Enables 4 Player Minigames"""
     display_name = "4 Player Minigames"
@@ -90,10 +95,11 @@ class TrapChance(Range):
 wii_party_option_groups = [
     OptionGroup("Game Options", [
         GameRegion,
-    ]),
-    OptionGroup("Party Game Options", [
         PartyGames,
-        RandomiseBGISpots,
+    ]),
+    OptionGroup("Board Game Island Options", [
+        RandomiseBGISpots, 
+        IncludeBGISpaceLocations,
     ]),
     OptionGroup("Minigame Options", [
         FourPlayerMinigames,
@@ -118,6 +124,7 @@ class WiiPartyOptions(PerGameCommonOptions):
     game_region: GameRegion
     party_games: PartyGames
     randomise_bgi_spots: RandomiseBGISpots
+    include_bgi_space_locations: IncludeBGISpaceLocations
     four_player_minigames: FourPlayerMinigames
     one_vs_three_minigames: OnevsThreeMinigames
     one_vs_one_minigames: OnevsOneMinigames

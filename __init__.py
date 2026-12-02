@@ -86,6 +86,7 @@ class WiiPartyWorld(World):
         "game_region",
         "party_games",
         "randomise_bgi_spots",
+        "include_bgi_space_locations",
         "four_player_minigames",
         "one_vs_three_minigames",
         "one_vs_one_minigames",
@@ -147,6 +148,7 @@ class WiiPartyWorld(World):
         "version": WORLD_VERSION,
         "game_region": self.options.game_region.value,
         "party_games": self.options.party_games.value,
+        "include_bgi_space_locations": self.options.include_bgi_space_locations.value,
 
         "options": self.options.as_dict(*self.ut_generation_options),
         }
