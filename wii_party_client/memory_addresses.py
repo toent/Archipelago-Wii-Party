@@ -45,27 +45,10 @@ class Pointers:
         def get_player_start_space_part(self, player_num: int) -> list[int]: #GD
             """fetches the pointer to the tile object of the player in memory"""
             return [0x1C0, 0x00 + (player_num - 1) * 4, 0x2E8]
-     
-
-        def get_player_space_type(self, player_num: int) -> list[int]: #GD
-            """fetches the pointer to the type of tile the player is on in memory"""
-            return self.get_player_start_space_part(player_num) + [0x40]
-
-
-        def get_player_space_tag_count(self, player_num: int) -> list[int]: #GD
-            """fetches the pointer to the tag count of the player's current tile in memory"""
-            return self.get_player_start_space_part(player_num) + [0x04]
-
 
         def get_player_space_tag(self, player_num: int, tag_num: int) -> list[int]: #GD
             """fetches the pointer to the tag of the player's current tile in memory"""
             return self.get_player_start_space_part(player_num) + [0x00, 0x00 + (tag_num - 1) * 0x04, 0x18]
-
-
-        def get_player_space_attr_count(self, player_num: int) -> list[int]: #GD
-            """fetches the pointer to the attribute count of the player's current tile in memory"""
-            return self.get_player_start_space_part(player_num) + [0xBC]
-
 
         def get_player_space_attr(self, player_num: int, attr_num: int) -> list[int]: #GD
             """fetches the pointer to the attribute of the player's current tile in memory"""
@@ -122,25 +105,30 @@ class BGIAddresses:
     p3_to_goal = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.p3_to_goal)
     p4_to_goal = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.p4_to_goal)
 
-    p1_space_type = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_type(1))
-    p2_space_type = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_type(2))
-    p3_space_type = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_type(3))
-    p4_space_type = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_type(4))
+    p1_steps_left_in_turn = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(1) + [0x300])
+    p2_steps_left_in_turn = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(2) + [0x300])
+    p3_steps_left_in_turn = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(3) + [0x300])
+    p4_steps_left_in_turn = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(4) + [0x300])
 
-    p1_space_tag_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag_count(1))
-    p2_space_tag_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag_count(2))
-    p3_space_tag_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag_count(3))
-    p4_space_tag_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag_count(4))
+    p1_space_type = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(1) + [0x40])
+    p2_space_type = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(2) + [0x40])
+    p3_space_type = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(3) + [0x40])
+    p4_space_type = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(4) + [0x40])
+
+    p1_space_tag_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(1) + [0x04])
+    p2_space_tag_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(2) + [0x04])
+    p3_space_tag_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(3) + [0x04])
+    p4_space_tag_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(4) + [0x04])
 
     p1_space_tag_3 = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag(1, 3))
     p2_space_tag_3 = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag(2, 3))
     p3_space_tag_3 = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag(3, 3))
     p4_space_tag_3 = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_tag(4, 3))
 
-    p1_space_attr_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_attr_count(1))
-    p2_space_attr_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_attr_count(2))
-    p3_space_attr_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_attr_count(3))
-    p4_space_attr_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_attr_count(4))
+    p1_space_attr_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(1) + [0xBC])
+    p2_space_attr_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(2) + [0xBC])
+    p3_space_attr_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(3) + [0xBC])
+    p4_space_attr_count = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_start_space_part(4) + [0xBC])
 
     p1_space_attr_1 = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_attr(1, 1))
     p1_space_attr_2 = AddrInfo(generic_data, AddrType.WORD, Pointers.BGI.get_player_space_attr(1, 2))
