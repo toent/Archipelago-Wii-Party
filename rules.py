@@ -63,6 +63,11 @@ def set_all_location_rules(world: WiiPartyWorld) -> None:
         if player_option.value and group_option.value:
             set_rule(f"Win {minigame}", Has(get_correct_name(minigame, world)), world)
 
+    # Board space rules
+    if "Board Game Island" in world.options.party_games.value and world.options.include_bgi_space_locations.value:
+        for location, item in BGI_SPACE_LOCATION_TO_ITEM.items():
+            set_rule(location, Has(item), world)
+
 def set_goal_rules(world: WiiPartyWorld) -> None:
     bgi_rule = Has("Board Game Island")
     world.set_rule(world.get_location("Win Board Game Island!"), bgi_rule)

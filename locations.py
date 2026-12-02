@@ -163,8 +163,8 @@ bgi_space_locations = {
     "Land on a Volcano space":              LocData(base_id + 128, None, WPGroup.BOARD_GAME_ISLAND),
     "Land on a Blue Statue space":          LocData(base_id + 129, None, WPGroup.BOARD_GAME_ISLAND),  
     "Land on a Red Statue space":           LocData(base_id + 130, None, WPGroup.BOARD_GAME_ISLAND), 
-    "Land on a 1v3 Minigame space":         LocData(base_id + 131, None, WPGroup.BOARD_GAME_ISLAND),
-    "Land on a 1v1 Minigame space":         LocData(base_id + 132, None, WPGroup.BOARD_GAME_ISLAND),
+    "Land on a 1 vs 3 Minigame space":         LocData(base_id + 131, None, WPGroup.BOARD_GAME_ISLAND),
+    "Land on a 1 vs 1 Minigame space":         LocData(base_id + 132, None, WPGroup.BOARD_GAME_ISLAND),
     "Land on a Skull & Crossbones space":   LocData(base_id + 133, None, WPGroup.BOARD_GAME_ISLAND),
     "Escape the Volcano":                   LocData(base_id + 134, None, WPGroup.BOARD_GAME_ISLAND)
 }
@@ -193,6 +193,7 @@ free_locations = {f"Free {i}": LocData(base_id + 20000 + i, MinigameType.FOUR_PL
 location_table = {
     **minigame_locations,
     **bgi_locations,
+    **bgi_space_locations,
     **ntscu_locations,
     **free_locations
 }
@@ -277,7 +278,7 @@ def create_regular_locations(world: WiiPartyWorld) -> None:
     world.get_region("Board Game Island").add_locations(get_location_names_with_ids([loc for loc in free_locations]))
 
     party_name_to_dict = {
-        "Board Game Island": bgi_locations + (bgi_space_locations if world.options.include_bgi_space_locations.value == True else {}),
+        "Board Game Island": {**bgi_locations, **(bgi_space_locations if world.options.include_bgi_space_locations.value else {})},
     }
 
     party_name_to_region = {
