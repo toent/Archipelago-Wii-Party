@@ -4,7 +4,7 @@ import re
 
 from rule_builder.rules import *
 from .options import *
-from .items import minigame_items, MinigameGroup, MinigameType
+from .items import minigame_items, bgi_items, MinigameGroup, MinigameType
 from .WPUtils import *
 
 if TYPE_CHECKING:
@@ -65,8 +65,10 @@ def set_all_location_rules(world: WiiPartyWorld) -> None:
 
     # Board space rules
     if "Board Game Island" in world.options.party_games.value and world.options.include_bgi_space_locations.value:
-        for location, item in BGI_SPACE_LOCATION_TO_ITEM.items():
-            set_rule(location, Has(item), world)
+        # The dict maps space item name -> location name. Spaces without an item (Blank Space) are not gated
+        for item, location in BGI_SPACE_LOCATION_TO_ITEM.items():
+            if item in bgi_items:
+                set_rule(location, Has(item), world)
 
 def set_goal_rules(world: WiiPartyWorld) -> None:
     bgi_rule = Has("Board Game Island")
